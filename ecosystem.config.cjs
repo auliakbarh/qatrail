@@ -1,7 +1,8 @@
 // PM2 process config. See docs/DEPLOY.md.
 //   pm2 start ecosystem.config.cjs
 //
-// - qar-server: the GraphQL API (reads server/.env via dotenv).
+// - qar-server: the GraphQL API (reads server/.env via dotenv). On the VM shared
+//   with JCB set PORT=4010 there (JCB owns 4000); scripts/setup-nginx.sh defaults to 4010.
 // - qar-client: serves the built client (client/dist) as an SPA. Omit this app
 //   if you serve the static build through nginx instead (recommended in prod).
 module.exports = {
@@ -22,9 +23,9 @@ module.exports = {
     {
       name: "qar-client",
       script: "npx",
-      args: "serve -s client/dist -l 5173",
+      args: "serve -s client/dist -l 5183", // 5173 is taken by JCB on the shared Henan VM
       autorestart: true,
-      // Alternative without `serve`: pm2 serve client/dist 5173 --spa --name qar-client
+      // Alternative without `serve`: pm2 serve client/dist 5183 --spa --name qar-client
     },
   ],
 };
