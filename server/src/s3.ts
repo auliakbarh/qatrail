@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { DeleteObjectCommand, GetObjectCommand, ListObjectsV2Command, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { env } from "./env.js";
 
@@ -48,4 +48,45 @@ export async function presignUpload(fileName: string, contentType: string, size:
     { expiresIn: env.s3.presignExpires },
   );
   return { uploadUrl, url: publicUrl(key) };
+}
+
+// ---- DB backups (dbBackup.ts) --------------------------------------------------
+// These talk to env.backup's PRIVATE bucket, not the public-read attachment one.
+// No ACL is ever set: whatever the bucket policy says is what a dump gets.
+
+let backupClient: S3Client | null = null;
+
+export function hasBackupConfig(): boolean {
+  const c = env.backup;
+  return Boolean(c.region && c.accessKeyId && c.secretAccessKey && c.bucket);
+}
+
+const bk = () => {
+  const c = env.backup;
+  return (backupClient ??= new S3Client({ region: c.region, credentials: { accessKeyId: c.accessKeyId, secretAccessKey: c.secretAccessKey } }));
+};
+
+/** Anonymous URL of a backup object — only for proving it is NOT readable without credentials. */
+export const backupObjectUrl = (key: string) => `https://${env.backup.bucket}.s3.${env.backup.region}.amazonaws.com/${key}`;
+
+export const s3Put = (key: string, body: Buffer, contentType: string) =>
+  bk().send(new PutObjectCommand({ Bucket: env.backup.bucket, Key: key, Body: body, ContentType: contentType }));
+
+export async function s3Get(key: string): Promise<Buffer> {
+  const res = await bk().send(new GetObjectCommand({ Bucket: env.backup.bucket, Key: key }));
+  return Buffer.from(await res.Body!.transformToByteArray());
+}
+
+export const s3Delete = (key: string) => bk().send(new DeleteObjectCommand({ Bucket: env.backup.bucket, Key: key }));
+
+/** Keys under a prefix (all pages). Needs s3:ListBucket on the IAM user. */
+export async function s3List(prefix: string): Promise<{ key: string; lastModified: Date; size: number }[]> {
+  const out: { key: string; lastModified: Date; size: number }[] = [];
+  let token: string | undefined;
+  do {
+    const res = await bk().send(new ListObjectsV2Command({ Bucket: env.backup.bucket, Prefix: prefix, ContinuationToken: token }));
+    for (const o of res.Contents ?? []) if (o.Key && o.LastModified) out.push({ key: o.Key, lastModified: o.LastModified, size: o.Size ?? 0 });
+    token = res.IsTruncated ? res.NextContinuationToken : undefined;
+  } while (token);
+  return out;
 }

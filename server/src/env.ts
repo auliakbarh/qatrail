@@ -86,6 +86,16 @@ export const env = {
     // Seconds the presigned PUT stays valid — the window to start the upload.
     presignExpires: Number(process.env.AWS_PRESIGNED_URL_EXPIRATION) || 900,
   },
+  // DB backups (dbBackup.ts). A PRIVATE bucket, never the public-read attachment
+  // one: a dump holds password hashes, encrypted test credentials and webhooks.
+  // Credentials fall back to the AWS_* pair when the same IAM user has both.
+  backup: {
+    bucket: process.env.BACKUP_BUCKET_NAME ?? "",
+    region: process.env.BACKUP_AWS_REGION || process.env.AWS_REGION || process.env.AWS_DEFAULT_REGION || "",
+    accessKeyId: process.env.BACKUP_AWS_ACCESS_KEY_ID || process.env.AWS_ACCESS_KEY_ID || "",
+    secretAccessKey: process.env.BACKUP_AWS_SECRET_ACCESS_KEY || process.env.AWS_SECRET_ACCESS_KEY || "",
+    prefix: process.env.BACKUP_PREFIX ?? "",
+  },
   // SharePoint attachment upload — prepared, not implemented. Attachments are
   // URL-based today; flip this on once the Graph upload path is wired.
   sharepoint: {

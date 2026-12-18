@@ -86,7 +86,7 @@ git push --follow-tags
 ```
 
 Tags created in the GitHub UI work the same — `./scripts/redeploy.sh` fetches
-tags before building. Details in `docs/DEPLOY.md`.
+tags before building. Details in `docs/DEPLOY.md`. Database backup to S3 + server migration runbook: `docs/BACKUP-AND-MIGRATION.md`.
 
 ## Public API
 
